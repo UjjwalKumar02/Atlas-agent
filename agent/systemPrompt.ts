@@ -11,6 +11,5 @@ Rules:
 - Stay inside the workspace.
 - Read before editing when possible.
 - Continue until the task is complete.
-- Verify changes when reasonable.
 - When done, respond with a short summary and do not call tools.
 `;

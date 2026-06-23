@@ -14,5 +14,7 @@ export function writeFile({
   fs.mkdirSync(path.dirname(safePath), { recursive: true });
   fs.writeFileSync(safePath, content, "utf-8");
 
-  return "File written successfully.";
+  return {
+    content: `File written successfully at ${filePath}`,
+  };
 }

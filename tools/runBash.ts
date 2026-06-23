@@ -21,5 +21,7 @@ export async function runBash({ command }: { command: string }) {
   if (stdout.trim()) result.stdout = stdout;
   if (stderr.trim()) result.stderr = stderr;
 
-  return result;
+  return {
+    content: JSON.stringify(result, null, 2),
+  };
 }

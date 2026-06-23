@@ -1,11 +1,17 @@
 import { toolDefinitions } from "./toolDefinitions";
-import type { LLMInput, LLMOutput } from "../../types/llm.types";
-import { GEMINI_MODEL } from "./client";
+import type { LLMOutput } from "../../types/llm.types";
+import { SYSTEM_PROMPT } from "../../agent/systemPrompt";
+import type { GoogleGenAI } from "@google/genai";
+import type { Message } from "../../types/message.types";
+import { GEMINI_MODEL } from "../../config/config.index";
 
-export async function generateResponse({
+export async function generateResponseFromGemini({
   client,
   messages,
-}: LLMInput): Promise<LLMOutput> {
+}: {
+  client: GoogleGenAI;
+  messages: Message[];
+}): Promise<LLMOutput> {
   // Map messages to a better format for llm to understand
   const contents = messages.map((msg) => ({
     role: msg.role,
@@ -20,6 +26,7 @@ export async function generateResponse({
     model: GEMINI_MODEL,
     contents,
     config: {
+      systemInstruction: SYSTEM_PROMPT,
       tools: [
         {
           functionDeclarations: toolDefinitions,
@@ -28,20 +35,15 @@ export async function generateResponse({
     },
   });
 
-  if (response.functionCalls) {
+  if (response.functionCalls && response.functionCalls.length > 0) {
     return {
       type: "tool_call",
       toolCalls: response.functionCalls,
     };
-  } else if (!response.functionCalls) {
-    return {
-      type: "text",
-      text: response.text ?? "Error in parsing llm response",
-    };
-  } else {
-    return {
-      type: "error",
-      text: "Error generating llm response",
-    };
   }
+
+  return {
+    type: "text",
+    text: response.text ?? "",
+  };
 }

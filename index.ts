@@ -4,8 +4,8 @@ import { createGeminiClient } from "./ai/gemini/client";
 import { runAgent } from "./agent/loop";
 import chalk from "chalk";
 import ora from "ora";
-import { SYSTEM_PROMPT } from "./agent/systemPrompt";
 import type { Message } from "./types/message.types";
+import { createLocalClient } from "./ai/local/client";
 
 async function main() {
   const rl = readline.createInterface({
@@ -13,12 +13,8 @@ async function main() {
     output: stdout,
   });
 
-  // Context for a single loop
+  // Context for a single agent loop
   const messages: Message[] = [];
-  messages.push({
-    role: "user",
-    content: SYSTEM_PROMPT,
-  });
 
   // CLI startup
   console.log(
@@ -31,31 +27,40 @@ async function main() {
 `),
   );
 
-  const llmChoice = await rl.question(`Select LLM:
+  // LLM choices
+  const llmChoiceMap = new Map([
+    ["1", "Gemini"],
+    ["2", "Local"],
+  ]);
+
+  const userInputForLLMChoice = await rl.question(`Select LLM:
 1. Gemini
 2. Local
-
 Enter 1 or 2 : `);
 
-  if (llmChoice !== "1" && llmChoice !== "2") {
+  const llmChoice = llmChoiceMap.get(userInputForLLMChoice);
+
+  if (llmChoice !== "Gemini" && llmChoice !== "Local") {
     console.log("Invalid option, Please enter 1 or 2.");
     rl.close();
     return;
   }
 
-  if (llmChoice === "2") {
-    console.log("Local option is coming soon.");
-    rl.close();
-    return;
-  }
+  let apiKey: any;
+  let client: any;
 
-  const apiKey = await rl.question("\nEnter Gemini API Key: ");
-  const client = createGeminiClient({ apiKey });
+  if (llmChoice === "Gemini") {
+    apiKey = await rl.question("\nEnter Gemini API Key: ");
+    client = createGeminiClient({ apiKey });
+  } else if (llmChoice === "Local") {
+    apiKey = await rl.question("\nEnter Local API Key: ");
+    client = createLocalClient({ apiKey });
+  }
 
   while (true) {
     console.log(chalk.blueBright("\nCurrent Workspace: ", process.cwd()));
 
-    const prompt = await rl.question("\n-> ");
+    const prompt = await rl.question("\n> ");
     if (prompt.toLowerCase() === "exit") {
       break;
     }
@@ -70,19 +75,22 @@ Enter 1 or 2 : `);
       spinner.color = "red";
     }, 1000);
 
-    // LLM response
-    const response = await runAgent({
-      client,
-      messages: messages,
-    });
-    messages.push({
-      role: "model",
-      content: response,
-    });
+    // Run agent
+    try {
+      const response = await runAgent({
+        llmChoice: { type: llmChoice, client },
+        messages: messages,
+      });
 
-    spinner.succeed("Done");
-    console.log(chalk.blueBright("\nAgent:"));
-    console.log(response);
+      spinner.succeed("Done");
+
+      // Final response
+      console.log(chalk.blueBright("\nAgent:"));
+      console.log(response);
+    } catch (error) {
+      spinner.fail("Failed");
+      throw error;
+    }
 
     console.log(chalk.blueBright("\nContext: "));
     console.log(messages);
